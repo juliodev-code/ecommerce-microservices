@@ -7,6 +7,8 @@ import com.juliodev.ecommerce.order.dto.ProductResponse;
 import com.juliodev.ecommerce.order.dto.UserResponse;
 import com.juliodev.ecommerce.order.model.CartItem;
 import com.juliodev.ecommerce.order.repository.CartItemRepository;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import io.github.resilience4j.retry.annotation.Retry;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +25,8 @@ public class CartService {
     private final UserServiceClient userServiceClient;
     //private final UserRepository userRepository;
 
+    //@CircuitBreaker(name="productService", fallbackMethod = "addToCartFallback")
+    @Retry(name = "retryBreaker", fallbackMethod = "addToCartFallback")
     public boolean addToCart(String userId, CartItemRequest request) {
         // Look for product
         /*Optional<Product> productOpt = productRepository.findById(request.getProductId());
@@ -66,6 +70,13 @@ public class CartService {
             cartItemRepository.save(cartItem);
         }
         return true;
+    }
+
+    public boolean addToCartFallback(String userId, CartItemRequest request, Exception t) {
+        // Handle fallback logic here
+        System.out.println("Fallback method called due to: " + t.getMessage());
+        t.printStackTrace();
+        return false;
     }
 
     public boolean deleteItemFromCart(String userId, String productId) {
