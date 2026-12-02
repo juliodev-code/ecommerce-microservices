@@ -1,5 +1,6 @@
 package com.juliodev.ecommerce.order.service;
 
+import com.juliodev.ecommerce.order.dto.OrderCreatedEvent;
 import com.juliodev.ecommerce.order.dto.OrderItemDTO;
 import com.juliodev.ecommerce.order.dto.OrderResponse;
 import com.juliodev.ecommerce.order.repository.OrderRepository;
@@ -8,10 +9,14 @@ import com.juliodev.ecommerce.order.model.Order;
 import com.juliodev.ecommerce.order.model.CartItem;
 import com.juliodev.ecommerce.order.model.OrderItem;
 import lombok.RequiredArgsConstructor;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -19,6 +24,13 @@ public class OrderService {
     private final CartService cartService;
     //private final UserRepository userRepository;
     private final OrderRepository orderRepository;
+    private final RabbitTemplate rabbitTemplate;
+
+    @Value("${rabbitmq.exchange.name}")
+    private String exchangeName;
+
+    @Value("${rabbitmq.routing.key}")
+    private String routingKey;
 
     public Optional<OrderResponse> createOrder(String userId) {
         // Validate for cart items
@@ -61,7 +73,31 @@ public class OrderService {
         // Clear the cart
         cartService.clearCart(userId);
 
+        // Publish order created event
+        OrderCreatedEvent event = new OrderCreatedEvent(
+                savedOrder.getId(),
+                savedOrder.getUserId(),
+                savedOrder.getStatus(),
+                mapToOrderItemDTOs(savedOrder.getItems()),
+                savedOrder.getTotalAmount(),
+                savedOrder.getCreatedAt()
+        );
+
+        //send message to RabbitMQ
+        rabbitTemplate.convertAndSend(exchangeName, routingKey, event);
+
         return Optional.of(mapToOrderResponse(savedOrder));
+    }
+
+    private List<OrderItemDTO> mapToOrderItemDTOs(List<OrderItem> items) {
+        return items.stream()
+                .map(item -> new OrderItemDTO(
+                        item.getId(),
+                        item.getProductId(),
+                        item.getQuantity(),
+                        item.getPrice(),
+                        item.getPrice().multiply(new BigDecimal(item.getQuantity()))
+                )).collect(Collectors.toList());
     }
 
     private OrderResponse mapToOrderResponse(Order order) {
