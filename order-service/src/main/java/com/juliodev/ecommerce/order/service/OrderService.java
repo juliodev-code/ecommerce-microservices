@@ -9,8 +9,9 @@ import com.juliodev.ecommerce.order.model.Order;
 import com.juliodev.ecommerce.order.model.CartItem;
 import com.juliodev.ecommerce.order.model.OrderItem;
 import lombok.RequiredArgsConstructor;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
+//import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.stream.function.StreamBridge;
 import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.util.List;
@@ -24,13 +25,7 @@ public class OrderService {
     private final CartService cartService;
     //private final UserRepository userRepository;
     private final OrderRepository orderRepository;
-    private final RabbitTemplate rabbitTemplate;
-
-    @Value("${rabbitmq.exchange.name}")
-    private String exchangeName;
-
-    @Value("${rabbitmq.routing.key}")
-    private String routingKey;
+    private final StreamBridge streamBridge;
 
     public Optional<OrderResponse> createOrder(String userId) {
         // Validate for cart items
@@ -84,7 +79,7 @@ public class OrderService {
         );
 
         //send message to RabbitMQ
-        rabbitTemplate.convertAndSend(exchangeName, routingKey, event);
+        streamBridge.send("createOrder-out-0", event);
 
         return Optional.of(mapToOrderResponse(savedOrder));
     }
