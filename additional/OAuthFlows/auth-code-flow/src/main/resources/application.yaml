@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: auth-code-flow
+  security:
+    oauth2:
+      client:
+        registration:
+          oauth2-authorization-code-flow:
+            provider: oauth2-authorization-code-flow-provider
+            client-id: oauth2-authorization-code-flow
+            client-secret: 2OxNLvrQNw5wcYvqSqwBqUHYPI7CF04iAqWFjLJZ6YxlKLIXs1iR0jFQHrkbiHK6RqHTzhGFmrTpFAZ0vwf6PM
+            scope: openid, profile, roles, email
+            authorization-grant-type: authorization_code
+            redirect-uri: http://localhost:8080/login/oauth2/code/oauth2-authorization-code-flow
+        provider:
+          oauth2-authorization-code-flow-provider:
+            issuer-uri: http://127.0.0.1:8443/realms/oauth2-demos
+logging:
+  level:
+    org:
+      springframework:
+        security: DEBUG
